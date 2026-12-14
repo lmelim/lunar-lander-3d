@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#10151d" />
+  <title>SELENE — Lunar Descent</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+    :root { color-scheme: dark; --ink:#f1eee5; --muted:#98a0a6; --line:rgba(222,231,236,.15); --lime:#c8f169; --orange:#f7a760; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#10151d; color:var(--ink); font-family:'Space Grotesk',sans-serif; }
+    button { font:inherit; }
+    #scene { position:fixed; inset:0; }
+    #scene canvas { display:block; width:100%; height:100%; }
+    .vignette { pointer-events:none; position:fixed; inset:0; background:radial-gradient(ellipse at 50% 45%, transparent 35%,rgba(7,11,17,.42) 100%); }
+    .topbar { position:fixed; inset:0 0 auto; display:flex; justify-content:space-between; align-items:flex-start; padding:28px 34px; pointer-events:none; }
+    .brand { display:flex; gap:13px; align-items:center; }
+    .brand-mark { width:35px;height:35px;display:grid;place-items:center;border:1px solid rgba(200,241,105,.55);border-radius:50%;color:var(--lime);font-size:17px; }
+    .brand-name { font-size:12px;letter-spacing:.23em;font-weight:700; }
+    .brand-sub { margin-top:3px;color:var(--muted);font:10px 'DM Mono',monospace;letter-spacing:.11em; }
+    .mission { text-align:right;font:10px 'DM Mono',monospace;line-height:1.9;color:var(--muted);letter-spacing:.08em; }
+    .mission strong { display:block;color:var(--ink);font-weight:500; }
+    .hud { position:fixed;top:104px;left:34px;width:180px;display:grid;gap:8px;pointer-events:none; }
+    .readout { padding:11px 13px 10px;background:rgba(18,24,32,.72);border:1px solid var(--line);backdrop-filter:blur(12px); }
+    .readout-head { display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;color:var(--muted);font:9px 'DM Mono',monospace;letter-spacing:.12em; }
+    .readout-value { font:17px 'DM Mono',monospace;letter-spacing:.04em; }
+    .readout-value small { color:var(--muted);font-size:10px; }
+    .fuel-track {height:3px;margin-top:8px;background:rgba(255,255,255,.12);}
+    .fuel-fill {height:100%;width:100%;background:var(--lime);transition:width .15s linear;}
+    .telemetry { position:fixed;top:104px;right:34px;min-width:145px;padding:12px 14px;background:rgba(18,24,32,.72);border:1px solid var(--line);backdrop-filter:blur(12px);pointer-events:none; }
+    .telemetry-title {color:var(--muted);font:9px 'DM Mono',monospace;letter-spacing:.13em;margin-bottom:10px;}
+    .telemetry-row {display:flex;justify-content:space-between;gap:18px;margin:6px 0;font:10px 'DM Mono',monospace;color:var(--muted);}
+    .telemetry-row b {font-weight:400;color:var(--ink);}
+    .status {position:fixed;left:50%;top:24%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;text-shadow:0 2px 22px rgba(0,0,0,.4);}
+    .status-kicker {color:var(--lime);font:10px 'DM Mono',monospace;letter-spacing:.2em;}
+    .status-message {margin-top:7px;font-size:clamp(22px,3vw,34px);font-weight:600;letter-spacing:-.04em;}
+    .status-detail {margin-top:6px;color:#b1b8bb;font:10px 'DM Mono',monospace;letter-spacing:.08em;}
+    .bottom {position:fixed;inset:auto 0 0;display:flex;justify-content:space-between;align-items:flex-end;padding:24px 34px;pointer-events:none;}
+    .controls-hint {display:flex;gap:18px;align-items:center;color:#a8afb4;font:10px 'DM Mono',monospace;letter-spacing:.04em;}
+    .key {display:inline-grid;place-items:center;min-width:23px;height:23px;margin-right:5px;padding:0 5px;border:1px solid rgba(255,255,255,.2);border-radius:4px;color:var(--ink);font-size:10px;}
+    .hint-group {display:flex;align-items:center;white-space:nowrap;}
+    .bottom-note {color:#788189;font:9px 'DM Mono',monospace;letter-spacing:.12em;text-align:right;}
+    .message-card {position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 36px));padding:25px;background:rgba(17,23,30,.94);border:1px solid rgba(255,255,255,.18);box-shadow:0 24px 80px #0008;backdrop-filter:blur(18px);text-align:center;display:none;}
+    .message-card.visible {display:block;}
+    .message-card h1 {margin:0 0 8px;font-size:25px;letter-spacing:-.04em;}
+    .message-card p {margin:0 0 20px;color:var(--muted);font-size:12px;line-height:1.6;}
+    .primary {border:0;padding:12px 21px;background:var(--lime);color:#182014;font-weight:700;font-size:11px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:transform .15s,background .15s;}
+    .primary:hover {transform:translateY(-2px);background:#d6ff81;}
+    .touch-controls {display:none;position:fixed;inset:auto 0 24px;justify-content:space-between;padding:0 22px;pointer-events:none;}
+    .touch-group {display:flex;gap:10px;}
+    .touch-btn {pointer-events:auto;width:54px;height:54px;border:1px solid rgba(255,255,255,.26);border-radius:50%;background:rgba(18,24,32,.62);color:var(--ink);font-size:18px;backdrop-filter:blur(8px);touch-action:none;}
+    .touch-btn.thrust {width:68px;height:68px;border-color:rgba(200,241,105,.6);color:var(--lime);font-size:11px;font-weight:600;letter-spacing:.08em;}
+    @media (max-width:700px) {
+      .topbar{padding:18px}.hud{top:82px;left:18px;width:145px;gap:5px}.readout{padding:8px 10px}.readout-value{font-size:14px}.telemetry{top:82px;right:18px;min-width:125px;padding:9px 10px}.status{top:29%}.bottom{padding:15px 18px 105px}.controls-hint{display:none}.bottom-note{margin-left:auto}.touch-controls{display:flex}.message-card{top:47%}
+    }
+  </style>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js"}}
+  </script>
+</head>
+<body>
+  <div id="scene" aria-label="Low-poly lunar landing game scene"></div>
+  <div class="vignette"></div>
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark">◒</div><div><div class="brand-name">SELENE</div><div class="brand-sub">LUNAR DESCENT PROGRAM</div></div></div>
+    <div class="mission"><strong>MISSION 07 · ARISTARCHUS</strong>LANDING ZONE 03 / 1.6G</div>
+  </header>
+  <section class="hud" aria-label="Flight instruments">
+    <div class="readout"><div class="readout-head"><span>ALTITUDE</span><span>◉</span></div><div class="readout-value"><span id="altitude">—</span> <small>m</small></div></div>
+    <div class="readout"><div class="readout-head"><span>VERTICAL SPEED</span><span>V/S</span></div><div class="readout-value"><span id="vertical">—</span> <small>m/s</small></div></div>
+    <div class="readout"><div class="readout-head"><span>FUEL</span><span id="fuel-label">100%</span></div><div class="fuel-track"><div class="fuel-fill" id="fuel-fill"></div></div></div>
+  </section>
+  <aside class="telemetry"><div class="telemetry-title">FLIGHT TELEMETRY</div><div class="telemetry-row"><span>HORIZONTAL</span><b><span id="horizontal">0.0</span> m/s</b></div><div class="telemetry-row"><span>THRUST</span><b id="thrust-state">STANDBY</b></div><div class="telemetry-row"><span>ZONE</span><b id="zone-state">INBOUND</b></div></aside>
+  <div class="status" id="status"><div class="status-kicker">DESCENT IN PROGRESS</div><div class="status-message">Find your footing.</div><div class="status-detail">TARGET PAD · 03</div></div>
+  <div class="bottom"><div class="controls-hint"><div class="hint-group"><span class="key">←</span><span class="key">→</span> ROTATE</div><div class="hint-group"><span class="key">SPACE</span> THRUST</div><div class="hint-group"><span class="key">R</span> RESTART</div></div><div class="bottom-note">SOFT TOUCH: &lt; 1.8 M/S · LEVEL ATTITUDE</div></div>
+  <div class="touch-controls"><div class="touch-group"><button class="touch-btn" data-key="ArrowLeft" aria-label="Rotate left">↶</button><button class="touch-btn" data-key="ArrowRight" aria-label="Rotate right">↷</button></div><button class="touch-btn thrust" data-key="Space" aria-label="Thrust">THRUST</button></div>
+  <div class="message-card" id="message-card"><h1 id="card-title">Touchdown</h1><p id="card-copy"></p><button class="primary" id="restart">FLY AGAIN</button></div>
+  <script type="module">
+    import * as THREE from 'three';
+
+    const sceneRoot = document.querySelector('#scene');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#111720');
+    scene.fog = new THREE.Fog('#111720', 35, 92);
+    const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 150);
+    camera.position.set(0, 10.5, 37);
+    camera.lookAt(0, 6, 0);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.25;
+    sceneRoot.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xb7d2ef, 0x343038, 2.0));
+    const sun = new THREE.DirectionalLight(0xffdfb0, 3.2);
+    sun.position.set(-12, 22, 18);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -35; sun.shadow.camera.right = 35; sun.shadow.camera.top = 28; sun.shadow.camera.bottom = -18;
+    scene.add(sun);
+
+    const rand = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    const padX = 12.5;
+    const padWidth = 5.3;
+    function terrainHeight(x) {
+      if (Math.abs(x - padX) < padWidth / 2 + 0.25) return 1.35;
+      return 1.45 + Math.sin(x * 0.19) * 1.15 + Math.sin(x * 0.51 + 1.4) * 0.58 + Math.sin(x * 0.085 - 0.6) * 1.15;
+    }
+
+    const terrainPositions = [], terrainIndices = [], terrainColors = [];
+    const xSteps = 112, zSteps = 7, xMin = -38, xMax = 38, zMin = -5, zMax = 6;
+    for (let ix = 0; ix <= xSteps; ix++) {
+      const x = xMin + (xMax - xMin) * ix / xSteps;
+      const h = terrainHeight(x);
+      for (let iz = 0; iz <= zSteps; iz++) {
+        const z = zMin + (zMax - zMin) * iz / zSteps;
+        terrainPositions.push(x, h - Math.abs(z) * 0.025, z);
+      }
+    }
+    for (let ix = 0; ix < xSteps; ix++) for (let iz = 0; iz < zSteps; iz++) {
+      const a = ix * (zSteps + 1) + iz, b = a + zSteps + 1;
+      terrainIndices.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+    const topGeo = new THREE.BufferGeometry();
+    topGeo.setAttribute('position', new THREE.Float32BufferAttribute(terrainPositions, 3));
+    topGeo.setIndex(terrainIndices); topGeo.computeVertexNormals();
+    const topMat = new THREE.MeshStandardMaterial({ color: '#74777a', roughness: 1, flatShading: true, side: THREE.DoubleSide });
+    const ground = new THREE.Mesh(topGeo, topMat); ground.receiveShadow = true; scene.add(ground);
+    const cliff = new THREE.Mesh(new THREE.BoxGeometry(76, 8, 11), new THREE.MeshStandardMaterial({ color: '#4b4d52', roughness: 1, flatShading: true }));
+    cliff.position.set(0, -3.2, 0.5); cliff.receiveShadow = true; scene.add(cliff);
+    // Build a jagged skyline behind the playable ridge.
+    const ridgePositions = [], ridgeIndices = [];
+    for (let i = 0; i <= 80; i++) {
+      const x = -42 + i * 1.05;
+      const y = 6.5 + rand(i + 8) * 4 + Math.sin(i * 0.26) * 1.6;
+      ridgePositions.push(x, y, -9, x, -1.5, -9);
+      const j = i * 2;
+      if (i < 80) ridgeIndices.push(j, j + 2, j + 1, j + 2, j + 3, j + 1);
+    }
+    const ridgeGeo = new THREE.BufferGeometry(); ridgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(ridgePositions, 3)); ridgeGeo.setIndex(ridgeIndices); ridgeGeo.computeVertexNormals();
+    scene.add(new THREE.Mesh(ridgeGeo, new THREE.MeshStandardMaterial({ color: '#343941', roughness: 1, flatShading: true, side: THREE.DoubleSide })));
+
+    // Landing beacon and a luminous, low-poly pad.
+    const pad = new THREE.Group(); pad.position.set(padX, 1.4, 0);
+    const platform = new THREE.Mesh(new THREE.BoxGeometry(padWidth, 0.2, 2.8), new THREE.MeshStandardMaterial({ color: '#a7ad9c', emissive: '#273324', roughness: 0.65, flatShading: true }));
+    platform.castShadow = true; platform.receiveShadow = true; pad.add(platform);
+    const padLine = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 2.65), new THREE.MeshBasicMaterial({ color: '#c8f169' })); padLine.position.y = 0.115; pad.add(padLine);
+    for (const side of [-1, 1]) {
+      const light = new THREE.Mesh(new THREE.OctahedronGeometry(0.19, 0), new THREE.MeshBasicMaterial({ color: '#c8f169' }));
+      light.position.set(side * (padWidth / 2 - 0.18), 0.31, 0); pad.add(light);
+    }
+    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.3, 5), new THREE.MeshStandardMaterial({ color: '#d2d3cc', emissive: '#b4c28b', emissiveIntensity: 0.4 }));
+    beacon.position.set(padWidth / 2 + 0.4, 1.15, -0.65); pad.add(beacon);
+    const beaconLight = new THREE.PointLight('#c8f169', 8, 8); beaconLight.position.copy(beacon.position); pad.add(beaconLight);
+    scene.add(pad);
+
+    // Distant moon and stars give depth without distracting from the flight instruments.
+    const moon = new THREE.Mesh(new THREE.IcosahedronGeometry(3.15, 2), new THREE.MeshStandardMaterial({ color: '#68727b', roughness: 1, flatShading: true }));
+    moon.position.set(-17, 15, -17); scene.add(moon);
+    for (let i = 0; i < 13; i++) {
+      const crater = new THREE.Mesh(new THREE.CircleGeometry(0.15 + rand(i + 42) * 0.38, 6), new THREE.MeshBasicMaterial({ color: '#505963', transparent: true, opacity: 0.65 }));
+      crater.position.set(-17 + (rand(i + 76) - 0.5) * 4.7, 15 + (rand(i + 112) - 0.5) * 4.7, -13.8); scene.add(crater);
+    }
+    const starPos = [];
+    for (let i = 0; i < 260; i++) starPos.push((rand(i + 230) - 0.5) * 100, rand(i + 670) * 45 + 1, -22 - rand(i + 950) * 18);
+    const starGeo = new THREE.BufferGeometry(); starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+    scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#dce7f1', size: 0.085, transparent: true, opacity: 0.8, sizeAttenuation: true })));
+
+    function makeLander() {
+      const group = new THREE.Group();
+      const gold = new THREE.MeshStandardMaterial({ color: '#d4a25f', metalness: 0.35, roughness: 0.5, flatShading: true });
+      const pale = new THREE.MeshStandardMaterial({ color: '#e8e4d7', metalness: 0.18, roughness: 0.42, flatShading: true });
+      const dark = new THREE.MeshStandardMaterial({ color: '#353c42', metalness: 0.3, roughness: 0.55, flatShading: true });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.67, 0.68, 6, 1), gold); body.position.y = 0.02; body.castShadow = true; group.add(body);
+      const cabin = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.43, 0.38, 6, 1), pale); cabin.position.y = 0.53; cabin.castShadow = true; group.add(cabin);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.32, 6), gold); cap.position.y = 0.88; group.add(cap);
+      const windowMesh = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.15, 0.075), new THREE.MeshStandardMaterial({ color: '#243c4a', metalness: 0.45, roughness: 0.25, emissive: '#132c38', flatShading: true })); windowMesh.position.set(0, 0.56, 0.33); group.add(windowMesh);
+      for (const s of [-1, 1]) {
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 0.92, 5), pale); strut.position.set(s * 0.72, -0.48, 0); strut.rotation.z = -s * 0.37; strut.castShadow = true; group.add(strut);
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, 0.24), dark); foot.position.set(s * 0.9, -0.92, 0); group.add(foot);
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.38, 0.07), new THREE.MeshStandardMaterial({ color: '#547381', metalness: 0.42, roughness: 0.42, flatShading: true })); panel.position.set(s * 0.95, 0.12, -0.07); group.add(panel);
+        for (let j = 0; j < 3; j++) { const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, 0.015), new THREE.MeshBasicMaterial({ color: '#b7d0cf' })); stripe.position.set(s * 0.75 + j * 0.15, 0.12, -0.025); group.add(stripe); }
+      }
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.25, 0.3, 6), dark); nozzle.position.y = -0.46; group.add(nozzle);
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.23, 1.55, 6), new THREE.MeshBasicMaterial({ color: '#ff9c4a', transparent: true, opacity: 0.92 })); flame.position.y = -1.35; flame.visible = false; group.add(flame);
+      const innerFlame = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.92, 5), new THREE.MeshBasicMaterial({ color: '#fff0a8', transparent: true, opacity: 0.95 })); innerFlame.position.y = -1.13; innerFlame.visible = false; group.add(innerFlame);
+      group.userData.flame = flame; group.userData.innerFlame = innerFlame;
+      return group;
+    }
+    const lander = makeLander(); scene.add(lander);
+
+    const keys = new Set();
+    const state = { x: -9.5, y: 12.8, vx: 1.05, vy: -0.25, angle: 0, fuel: 100, running: true, landed: false, thrusting: false, elapsed: 0 };
+    const gravity = 1.35;
+    const altitudeEl = document.querySelector('#altitude');
+    const verticalEl = document.querySelector('#vertical');
+    const horizontalEl = document.querySelector('#horizontal');
+    const fuelLabel = document.querySelector('#fuel-label');
+    const fuelFill = document.querySelector('#fuel-fill');
+    const thrustState = document.querySelector('#thrust-state');
+    const zoneState = document.querySelector('#zone-state');
+    const status = document.querySelector('#status');
+    const card = document.querySelector('#message-card');
+    const cardTitle = document.querySelector('#card-title');
+    const cardCopy = document.querySelector('#card-copy');
+    let lastTime = performance.now();
+
+    function finish(success, title, copy) {
+      state.running = false; state.landed = success;
+      status.style.display = 'none';
+      cardTitle.textContent = title; cardCopy.textContent = copy; card.classList.add('visible');
+      document.querySelector('#restart').focus({ preventScroll: true });
+    }
+    function restart() {
+      Object.assign(state, { x: -9.5, y: 12.8, vx: 1.05, vy: -0.25, angle: 0, fuel: 100, running: true, landed: false, thrusting: false, elapsed: 0 });
+      lander.visible = true; card.classList.remove('visible'); status.style.display = '';
+      lastTime = performance.now();
+    }
+    document.querySelector('#restart').addEventListener('click', restart);
+    window.addEventListener('keydown', (event) => {
+      if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(event.code)) event.preventDefault();
+      keys.add(event.code);
+      if ((event.code === 'KeyR' || event.code === 'Enter') && !state.running) restart();
+    });
+    window.addEventListener('keyup', (event) => keys.delete(event.code));
+    window.addEventListener('blur', () => keys.clear());
+    for (const button of document.querySelectorAll('.touch-btn')) {
+      const code = button.dataset.key;
+      const release = (event) => { event.preventDefault(); keys.delete(code); };
+      button.addEventListener('pointerdown', (event) => { event.preventDefault(); button.setPointerCapture(event.pointerId); keys.add(code); });
+      button.addEventListener('pointerup', release); button.addEventListener('pointercancel', release); button.addEventListener('lostpointercapture', release);
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastTime) / 1000, 0.04); lastTime = now;
+      if (state.running) {
+        state.elapsed += dt;
+        const left = keys.has('ArrowLeft') || keys.has('KeyA');
+        const right = keys.has('ArrowRight') || keys.has('KeyD');
+        state.angle += ((left ? 1 : 0) - (right ? 1 : 0)) * 1.9 * dt;
+        state.angle = THREE.MathUtils.clamp(state.angle, -1.05, 1.05);
+        state.thrusting = (keys.has('Space') || keys.has('ArrowUp') || keys.has('KeyW')) && state.fuel > 0;
+        state.vy -= gravity * dt;
+        if (state.thrusting) {
+          const thrust = 4.5;
+          state.vx += Math.sin(state.angle) * thrust * dt;
+          state.vy += Math.cos(state.angle) * thrust * dt;
+          state.fuel = Math.max(0, state.fuel - 17 * dt);
+        }
+        state.x += state.vx * dt; state.y += state.vy * dt;
+        if (state.x < -35 || state.x > 35) { state.x = THREE.MathUtils.clamp(state.x, -35, 35); state.vx *= -0.3; }
+        const groundY = terrainHeight(state.x) + 1.12;
+        if (state.y <= groundY) {
+          state.y = groundY;
+          const onPad = Math.abs(state.x - padX) <= padWidth / 2 - 0.4;
+          const safe = onPad && Math.abs(state.vy) <= 1.8 && Math.abs(state.vx) <= 1.45 && Math.abs(state.angle) <= 0.2;
+          state.vy = 0;
+          if (safe) finish(true, 'A perfect landing.', `Touchdown confirmed · ${Math.round(state.fuel)}% fuel remaining`);
+          else finish(false, onPad ? 'Hard landing.' : 'Surface impact.', onPad ? 'Too much speed or tilt. Stabilize, then make another approach.' : 'You missed landing zone 03. Adjust your approach and try again.');
+        }
+        if (state.y > 28) { state.y = 28; state.vy = Math.min(0, state.vy); }
+      }
+      lander.position.set(state.x, state.y + (state.running ? Math.sin(state.elapsed * 2) * 0.035 : 0), 0);
+      lander.rotation.z = state.angle;
+      lander.userData.flame.visible = state.running && state.thrusting;
+      lander.userData.innerFlame.visible = state.running && state.thrusting;
+      const flicker = 0.83 + Math.sin(now * 0.035) * 0.13;
+      lander.userData.flame.scale.y = flicker;
+      lander.userData.innerFlame.scale.y = 0.9 + Math.cos(now * 0.04) * 0.15;
+      const altitude = Math.max(0, state.y - terrainHeight(state.x) - 1.12);
+      altitudeEl.textContent = Math.round(altitude * 10).toString();
+      verticalEl.textContent = state.vy.toFixed(1);
+      horizontalEl.textContent = state.vx.toFixed(1);
+      fuelLabel.textContent = `${Math.round(state.fuel)}%`;
+      fuelFill.style.width = `${state.fuel}%`;
+      fuelFill.style.background = state.fuel < 25 ? '#f27768' : 'var(--lime)';
+      thrustState.textContent = state.thrusting ? 'ACTIVE' : 'STANDBY'; thrustState.style.color = state.thrusting ? '#c8f169' : '';
+      const nearPad = Math.abs(state.x - padX) < 8;
+      zoneState.textContent = nearPad ? 'APPROACH' : (state.x < padX ? 'INBOUND' : 'OVERSHOT');
+      zoneState.style.color = nearPad ? '#c8f169' : '';
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+    window.addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    });
+  </script>
+</body>
+</html>
